@@ -21,7 +21,7 @@ VENDORED = (
     "cores/NeuroN6/STM32N6xx_HAL_Driver/", "cores/NeuroN6/CMSIS/", "cores/NeuroN6/class/",
     "cores/NeuroN6/device/", "cores/NeuroN6/portable/", "cores/NeuroN6/common/",
     "cores/NeuroN6/host/", "cores/NeuroN6/typec/", "cores/NeuroN6/FreeRTOS/",
-    "cores/NeuroN6/AI_Runtime/", "cores/NeuroN6/ST/", "cores/NeuroN6/api/",
+    "cores/NeuroN6/AI_Runtime/LICENSE.txt", "system/ai_runtime/", "cores/NeuroN6/ST/", "cores/NeuroN6/api/",
     "cores/NeuroN6/osal/", "cores/NeuroN6/Third_Party/", "cores/NeuroN6/lib_vision_models_pp/",
     "libraries/ArduinoBLE/", "libraries/Quirc/", "libraries/N6lwIP/",
     "libraries/EthernetN6/src/stm32n6xx_hal_eth",

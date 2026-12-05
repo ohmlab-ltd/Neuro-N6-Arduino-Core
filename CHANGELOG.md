@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5 (2026-12-05)
+
+- ST Edge AI Core 4.1 works for `#pragma neuron6`, as well as 4.0. With only
+  4.1 installed, model builds stopped with "memory-pool template is missing".
+  The core carries the NPU runtime of each version and builds the one that
+  matches the installed ST Edge AI Core. With both installed, the build uses
+  4.1.
+- A sketch with several models could stop with a missing `.mpool` file once
+  the model cache held more than 24 entries.
+
 ## 0.1.4 (2026-11-09)
 
 - Camera clocks: pixel clock 266.7 MHz (was 200 MHz); CSI D-PHY

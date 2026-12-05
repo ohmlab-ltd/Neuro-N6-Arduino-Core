@@ -231,7 +231,8 @@ its `NEURON6_DECLARE_MODEL` line.
 - Asymmetric input quantisation over [0,1]: scale `1/255`, uint8 zero point 0.
   A symmetric input (scale `1/127`, zero point 0) reads a byte `b` as
   `(b-128)/127`.
-- Compiled with ST Edge AI 4.0, the version of the NPU runtime.
+- Compiled with ST Edge AI 4.0 or 4.1. The build uses the core's NPU runtime
+  for that version.
 - A TFLite model converted from an NCHW source needs its input converted with
   `tools/tflite_input_to_hwc.py`. The generate report's input line must read
   `[b:1,h:H,w:W,c:3]`.

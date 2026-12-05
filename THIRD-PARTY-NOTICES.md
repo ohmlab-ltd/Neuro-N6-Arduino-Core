@@ -65,7 +65,8 @@ documents are replaced with ASCII characters.
 | `cores/NeuroN6/FreeRTOS/`, `FreeRTOSConfig.h` | FreeRTOS kernel | V10.6.2 | MIT | `portable/GCC/ARM_CM55_NTZ/non_secure/port.c`, `FreeRTOSConfig.h` |
 | `cores/NeuroN6/class/`, `device/`, `host/`, `portable/`, `common/`, `typec/`, `osal/`, `tusb.c`, `tusb.h`, `tusb_option.h`, `tusb_config.h`, `CMakeLists.txt`, `tinyusb.mk`, `usb_descriptors.c` | TinyUSB | 0.20.0 | MIT | `portable/synopsys/dwc2/dcd_dwc2.c`, `portable/synopsys/dwc2/dwc2_stm32.h`, `osal/osal_freertos.h`, `tusb_config.h`. `usb_descriptors.c` is adapted from TinyUSB's device examples |
 | `cores/NeuroN6/api/` | ArduinoCore-API | 1.5.2 | LGPL-2.1 | None. `Common.h` and `itoa.c` are Ohm Lab files |
-| `cores/NeuroN6/AI_Runtime/` | ST Edge AI runtime | 4.0 in `Npu/ll_aton/`, 2.2.0 in `Inc/` and `Lib/` | SLA0044 | In `Npu/ll_aton/`: `ll_aton_runtime.c`, `ll_aton_NN_interface.h`, `ll_aton_osal_freertos.c`, `ll_aton_osal_threadx.c`, `ll_aton_osal_zephyr.c`. `ll_aton_osal_rtos_template.c` is renamed `ll_aton_osal_rtos_template.h` |
+| `system/ai_runtime/4.0/` | ST Edge AI runtime | 4.0 in `ll_aton/` and `Devices/`, 2.2.0 in `Inc/` and `Lib/` | SLA0044 | In `ll_aton/`: `ll_aton_runtime.c`, `ll_aton_NN_interface.h`, `ll_aton_osal_freertos.c`, `ll_aton_osal_threadx.c`, `ll_aton_osal_zephyr.c`. `ll_aton_osal_rtos_template.c` is renamed `ll_aton_osal_rtos_template.h` |
+| `system/ai_runtime/4.1/` | ST Edge AI runtime | 4.1.0 | SLA0044 | `ll_aton/ll_aton_runtime.c`, `ll_aton/ll_aton_NN_interface.h` |
 | `cores/NeuroN6/lib_vision_models_pp/` | ST vision model post-processing | | SLA0044 | `lib_vision_models_pp/Inc/mpe_pp_output_if.h` |
 | `cores/NeuroN6/Third_Party/VideoEncoder/` | Hantro VC8000NanoE encoder | 9.22.3.7, with ST's changes to 2024-12-17 | BSD-3-Clause, Verisilicon and Google | `inc/basetype.h`, `inc/encswhwregisters.h`, `source/common/encInputLineBuffer.c`, `source/h264/H264CabacContext.h`, `source/jpeg/EncJpegInstance.h`. `source/jpeg/` holds copies of eleven `inc/` headers |
 | `cores/NeuroN6/ST/VideoEncoder_EWL/` | ST encoder wrapper layer | 1.2.0 | BSD-3-Clause | `ewl_impl.c`. `ewl_conf.h` is ST's template, filled in |
@@ -75,7 +76,7 @@ documents are replaced with ASCII characters.
 | `cores/NeuroN6/stm32_assert.h` | ST assert header | | BSD-3-Clause | None |
 | `cores/NeuroN6/startup_stm32n657i0hxq.S`, `system_stm32n6xx_s.c` | ST CMSIS device templates, through STM32CubeMX | | Apache-2.0, see `CMSIS/Device/ST/STM32N6xx/LICENSE.txt` | Both |
 | `cores/NeuroN6/stm32n6xx_hal_conf.h`, `stm32n6xx_hal_msp.c`, `stm32n6xx_hal_timebase_tim.c`, `stm32n6xx_it.c`, `stm32n6xx_it.h`, `secure_nsc.c`, `secure_nsc.h`, `syscalls.c`, `sysmem.c`, `lcd.h`, `system/linker/STM32N657I0HXQ_LRUN.ld` | STM32CubeMX and STM32CubeIDE output from STM32CubeN6's HAL templates, project templates and examples; `lcd.h` is the BSP common component | | BSD-3-Clause, see `STM32N6xx_HAL_Driver/LICENSE.txt` | All but `lcd.h` |
-| `cores/NeuroN6/mcu_cache.c`, `npu_cache.c` | ST Edge AI NPU device files | | SLA0044, see `AI_Runtime/LICENSE.txt` | Both |
+| `cores/NeuroN6/mcu_cache.c`, `mcu_cache.h`, `npu_cache.c`, `npu_cache.h` | ST Edge AI NPU device files | | SLA0044, see `AI_Runtime/LICENSE.txt` | All four |
 
 ## Libraries
 

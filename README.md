@@ -3,7 +3,7 @@
 Arduino core for the Ohm Lab [Neuro N6](https://neuron6.com), an STM32N657
 board with a Neural-ART NPU.
 
-Version 0.1.4. Guide: [TUTORIAL.md](TUTORIAL.md). Changes:
+Version 0.1.5. Guide: [TUTORIAL.md](TUTORIAL.md). Changes:
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Board
@@ -34,10 +34,11 @@ Version 0.1.4. Guide: [TUTORIAL.md](TUTORIAL.md). Changes:
 - The compiler (xpack GCC 13.3.1) and Python 3.12 install with the core.
 - Linux: the Boards Manager does not run a third-party core's install script,
   so add the board's udev rule once with `sudo ./post_install.sh` in
-  `~/.arduino15/packages/Ohmlab/hardware/stm32n6/0.1.4`.
+  `~/.arduino15/packages/Ohmlab/hardware/stm32n6/0.1.5`.
 - [ST Edge AI Core](https://www.st.com/en/development-tools/stedgeai-core.html)
-  4.0 is needed for `#pragma neuron6`. The build finds it in ST's default
-  folder, or in `NEURON6_STEDGEAI`, set to the `stedgeai` executable.
+  4.0 or 4.1 is needed for `#pragma neuron6`. The build finds it in ST's
+  default folder, or in `NEURON6_STEDGEAI`, set to the `stedgeai` executable.
+  With both installed, the build uses 4.1.
 - Optional: [STM32CubeProgrammer](https://www.st.com/en/development-tools/stm32cubeprog.html)
   writes the image header when `SIGNING_TOOL=auto`. Otherwise the build writes
   it. The image is not signed.

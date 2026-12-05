@@ -12,6 +12,36 @@
         {
           "name": "Neuro N6",
           "architecture": "stm32n6",
+          "version": "0.1.5",
+          "category": "Contributed",
+          "help": {
+            "online": "https://github.com/ohmlab-ltd/Neuro-N6-Arduino-Core"
+          },
+          "url": "https://github.com/ohmlab-ltd/Neuro-N6-Arduino-Core/releases/download/v0.1.5/stm32n6-0.1.5.zip",
+          "archiveFileName": "stm32n6-0.1.5.zip",
+          "checksum": "SHA-256:d726df5712017b06c61fbbc2226a77d79f1ee92a560f703f810b29140fc09638",
+          "size": "30936551",
+          "boards": [
+            {
+              "name": "Neuro N6"
+            }
+          ],
+          "toolsDependencies": [
+            {
+              "packager": "Ohmlab",
+              "name": "xpack-arm-none-eabi-gcc",
+              "version": "13.3.1-1.1"
+            },
+            {
+              "packager": "Ohmlab",
+              "name": "python3",
+              "version": "3.12.14"
+            }
+          ]
+        },
+        {
+          "name": "Neuro N6",
+          "architecture": "stm32n6",
           "version": "0.1.4",
           "category": "Contributed",
           "help": {

@@ -7,7 +7,7 @@
 *.map
 *.hex
 *.a
-!cores/NeuroN6/AI_Runtime/Lib/**/*.a
+!system/ai_runtime/*/Lib/*.a
 *.log
 
 # Python

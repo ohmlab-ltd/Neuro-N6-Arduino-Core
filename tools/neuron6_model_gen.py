@@ -5,7 +5,9 @@
 
 Runs ST Edge AI Core on each model a sketch names with a pragma, writes
 include shims for the generated code to {build.path}/neuron6_model/ and
-writes {build.path}/neuron6_models.json for the upload.
+writes {build.path}/neuron6_models.json for the upload. Copies the core's
+ST Edge AI runtime for that ST Edge AI Core version to
+{build.path}/neuron6_model/ai_runtime/.
 
 Pragma, one line per model, up to 8 models:
     #pragma neuron6 model="<file>" [name=<c_identifier>] [address=0x9XXXXXXX]
@@ -362,12 +364,54 @@ def install_version_key(exe):
     return parts + [(1, 0, "")]
 
 
-def find_stedgeai(platform_path):
-    """Locate stedgeai, preferring an install whose ll_aton version matches
-    the core's. Returns (path, matched)."""
-    core_ver = read_ll_aton_version(os.path.join(
-        platform_path, "cores", "NeuroN6", "AI_Runtime", "Npu", "ll_aton",
+# The core ships one ST Edge AI runtime per supported ST Edge AI Core version
+# in system/ai_runtime/<version>. Generated code builds only against the
+# runtime of the version that generated it.
+RUNTIMES_REL = os.path.join("system", "ai_runtime")
+DEFAULT_RUNTIME = "4.0"      # for a sketch without a model
+
+
+def install_dir(exe):
+    """<install> for <install>/Utilities/<os>/stedgeai."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(exe))))
+
+
+def install_runtime_version(exe):
+    return read_ll_aton_version(os.path.join(
+        install_dir(exe), "Middlewares", "ST", "AI", "Npu", "ll_aton",
         "ll_aton_version.h"))
+
+
+def shipped_runtimes(platform_path):
+    """{ll_aton version: runtime folder name} for system/ai_runtime."""
+    root = os.path.join(platform_path, RUNTIMES_REL)
+    out = {}
+    for tag in (sorted(os.listdir(root)) if os.path.isdir(root) else []):
+        ver = read_ll_aton_version(os.path.join(root, tag, "ll_aton", "ll_aton_version.h"))
+        if ver is not None:
+            out[ver] = tag
+    return out
+
+
+def describe_install(exe):
+    """Version of an install for a message; never fails."""
+    try:
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True,
+                             timeout=120).stdout
+        m = re.search(r"ST Edge AI Core\s+(v[\w.\-]+)", out)
+        if m:
+            return m.group(1)
+    except Exception:
+        pass
+    return os.path.basename(install_dir(exe))
+
+
+def find_stedgeai(platform_path):
+    """(stedgeai path, runtime folder name). NEURON6_STEDGEAI selects the
+    install. Otherwise the newest install with a runtime in this core."""
+    runtimes = shipped_runtimes(platform_path)
+    tags = sorted(runtimes.values(), key=lambda t: [int(x) for x in re.findall(r"\d+", t)])
+    supported = " or ".join(tags)
 
     cands = []
     env = os.environ.get("NEURON6_STEDGEAI")
@@ -375,49 +419,52 @@ def find_stedgeai(platform_path):
         if not os.path.isfile(env):
             fail("NEURON6_STEDGEAI is set but does not exist:\n  %s" % env)
         cands.append(env)
-    if sys.platform.startswith("win"):
-        pats = [r"C:\ST\STEdgeAI\*\Utilities\windows\stedgeai.exe",
-                r"C:\Program Files\STMicroelectronics\STEdgeAI\*\Utilities\windows\stedgeai.exe"]
-    elif sys.platform == "darwin":
-        pats = ["/Applications/STEdgeAI/*/Utilities/mac/stedgeai",
-                os.path.expanduser("~/STEdgeAI/*/Utilities/mac/stedgeai")]
     else:
-        pats = ["/opt/ST/STEdgeAI/*/Utilities/linux/stedgeai",
-                os.path.expanduser("~/STEdgeAI/*/Utilities/linux/stedgeai")]
-    found = []
-    for p in pats:
-        found.extend(glob.glob(p))
-    cands.extend(sorted(found, key=install_version_key, reverse=True))  # newest first, any folder
-    which = shutil.which("stedgeai")
-    if which:
-        cands.append(which)
+        if sys.platform.startswith("win"):
+            pats = [r"C:\ST\STEdgeAI\*\Utilities\windows\stedgeai.exe",
+                    r"C:\Program Files\STMicroelectronics\STEdgeAI\*\Utilities\windows\stedgeai.exe"]
+        elif sys.platform == "darwin":
+            pats = ["/Applications/STEdgeAI/*/Utilities/mac/stedgeai",
+                    "/Applications/STEdgeAI/*/Utilities/macarm/stedgeai",
+                    os.path.expanduser("~/STEdgeAI/*/Utilities/mac/stedgeai"),
+                    os.path.expanduser("~/STEdgeAI/*/Utilities/macarm/stedgeai")]
+        else:
+            pats = ["/opt/ST/STEdgeAI/*/Utilities/linux/stedgeai",
+                    os.path.expanduser("~/STEdgeAI/*/Utilities/linux/stedgeai")]
+        found = []
+        for p in pats:
+            found.extend(glob.glob(p))
+        cands.extend(sorted(found, key=install_version_key, reverse=True))  # newest first
+        which = shutil.which("stedgeai")
+        if which:
+            cands.append(which)
 
-    seen = set()
-    matching, fallback = None, None
+    seen, usable, other = set(), [], []
     for c in cands:
         c = os.path.abspath(c)
         if c in seen or not os.path.isfile(c):
             continue
         seen.add(c)
-        if fallback is None:
-            fallback = c
-        if core_ver is not None:
-            # <install>/Utilities/<os>/stedgeai -> <install>/Middlewares/ST/AI/Npu/ll_aton
-            install = os.path.dirname(os.path.dirname(os.path.dirname(c)))
-            hdr = os.path.join(install, "Middlewares", "ST", "AI", "Npu",
-                               "ll_aton", "ll_aton_version.h")
-            if read_ll_aton_version(hdr) == core_ver:
-                matching = c
-                break
-    if matching:
-        return matching, True
-    if fallback:
-        return fallback, False
+        ver = install_runtime_version(c)
+        if ver in runtimes:
+            usable.append((ver, c))
+        else:
+            other.append(c)
+    if usable:
+        ver, exe = max(usable, key=lambda t: t[0])  # the first of equals wins
+        return exe, runtimes[ver]
+    if other:
+        fail("ST Edge AI Core %s is installed, but this core works with\n"
+             "ST Edge AI Core %s only:\n  %s\n"
+             "Install ST Edge AI Core %s from st.com, or update the Neuro N6\n"
+             "core in Boards Manager." % (describe_install(other[0]), supported,
+                                          other[0], tags[-1]))
     fail("ST Edge AI Core (stedgeai) was not found.\n"
          "This board compiles sketch neural models with ST Edge AI Core.\n"
-         "Install it from st.com (search 'ST Edge AI Core', v4.x), or set the\n"
+         "Install ST Edge AI Core %s from st.com, or set the\n"
          "NEURON6_STEDGEAI environment variable to the stedgeai executable.\n"
-         "Expected location (Windows): C:\\ST\\STEdgeAI\\4.0\\Utilities\\windows\\stedgeai.exe")
+         "Expected location (Windows): C:\\ST\\STEdgeAI\\%s\\Utilities\\windows\\stedgeai.exe"
+         % (supported, tags[-1]))
 
 
 def stedgeai_version(exe):
@@ -428,6 +475,57 @@ def stedgeai_version(exe):
         return m.group(1) if m else out.strip().splitlines()[0]
     except Exception as e:
         fail("Could not run stedgeai (--version):\n  %s\n  %s" % (exe, e))
+
+
+def stage_runtime(platform_path, tag, build_path):
+    """Copies system/ai_runtime/<tag> to {build.path}/neuron6_model/ai_runtime,
+    which platform.txt compiles and links. Unchanged files are not rewritten,
+    so the build recompiles only what a runtime change touches."""
+    src = os.path.join(platform_path, RUNTIMES_REL, tag)
+    dst = os.path.join(build_path, "neuron6_model", "ai_runtime")
+    files = {}
+    for sub in ("ll_aton", "Inc", "Devices"):
+        d = os.path.join(src, sub)
+        if not os.path.isdir(d):
+            fail("The core's ST Edge AI runtime %s is incomplete:\n  %s missing\n"
+                 "Reinstall the Neuro N6 core." % (tag, d))
+        for name in os.listdir(d):
+            if os.path.isfile(os.path.join(d, name)):
+                files[os.path.join(sub, name)] = os.path.join(d, name)
+    libs = glob.glob(os.path.join(src, "Lib", "NetworkRuntime*_CM55_GCC.a"))
+    if len(libs) != 1:
+        fail("Expected one NetworkRuntime*_CM55_GCC.a in\n  %s\nReinstall the Neuro N6 core."
+             % os.path.join(src, "Lib"))
+    files["NetworkRuntime_CM55_GCC.a"] = libs[0]
+    for rel, path in files.items():
+        out = os.path.join(dst, rel)
+        with open(path, "rb") as f:
+            data = f.read()
+        try:
+            with open(out, "rb") as f:
+                same = f.read() == data
+        except OSError:
+            same = False
+        if not same:
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            tmp = "%s.%d.tmp" % (out, os.getpid())
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, out)
+    for root, _, names in os.walk(dst):
+        for name in names:
+            p = os.path.join(root, name)
+            if os.path.relpath(p, dst) not in files:
+                os.remove(p)  # left by another runtime
+
+
+def network_runtime_version(c_path):
+    """The ll_aton version a generated network checks for, or None."""
+    with open(c_path, "r", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    m = re.search(r"#if LL_ATON_VERSION_MAJOR != (\d+) \|\| LL_ATON_VERSION_MINOR != (\d+)"
+                  r" \|\| LL_ATON_VERSION_MICRO != (\d+) \|\| LL_ATON_VERSION_DEV != (\d+)", text)
+    return tuple(int(x) for x in m.groups()) if m else None
 
 
 # Mempool handling
@@ -452,11 +550,14 @@ BOARD_POOLS = [
 def board_mempool(exe):
     """Path and data of the board's mempool, made from the ST Edge AI install
     that exe belongs to. Written once per result to the model cache."""
-    install = os.path.dirname(os.path.dirname(os.path.dirname(exe)))
-    st_path = os.path.join(install, "scripts", "N6_scripts", "my_mpools", "stm32n6.mpool")
-    if not os.path.isfile(st_path):
+    install = install_dir(exe)
+    # 4.1 moved scripts/ to Utilities/scripts/.
+    tries = [os.path.join(install, *base, "N6_scripts", "my_mpools", "stm32n6.mpool")
+             for base in (("Utilities", "scripts"), ("scripts",))]
+    st_path = next((p for p in tries if os.path.isfile(p)), None)
+    if st_path is None:
         fail("ST Edge AI's memory-pool template is missing:\n  %s\n"
-             "Reinstall ST Edge AI Core 4.x." % st_path)
+             "Reinstall ST Edge AI Core." % "\n  ".join(tries))
     with open(st_path, "r", encoding="utf-8") as f:
         data = json.load(f)
     try:
@@ -480,7 +581,7 @@ def board_mempool(exe):
                 prm["value"], prm["magnitude"] = BOARD_ONCHIP_SRAM_KB, "KBYTES"
     except (KeyError, TypeError) as e:
         fail("Unexpected layout in %s (%s).\n"
-             "This core expects ST Edge AI Core 4.x." % (st_path, e))
+             "This core expects ST Edge AI Core 4.0 or 4.1." % (st_path, e))
     text = json.dumps(data, indent=1)
     out_dir = os.path.join(cache_root(), "mpool")
     os.makedirs(out_dir, exist_ok=True)
@@ -579,7 +680,8 @@ def sha256_file(path):
 
 def prune_cache(root, keep=24):
     try:
-        entries = [os.path.join(root, d) for d in os.listdir(root)]
+        # mpool/ holds the board mempool that later models in this build read.
+        entries = [os.path.join(root, d) for d in os.listdir(root) if d != "mpool"]
         entries = [d for d in entries if os.path.isdir(d)]
         entries.sort(key=os.path.getmtime, reverse=True)
         for d in entries[keep:]:
@@ -839,6 +941,7 @@ def print_model_banner(idx, total, meta, model_file, psram=0, psram_base=None):
         tag += "  (%d/%d)" % (idx + 1, total)
     group(tag)
     item("source", os.path.basename(model_file))
+    item("compiler", "ST Edge AI Core %s" % meta.get("stedgeai", "?"))
     item("weights", "%s bytes (%s) at %s" %
          ("{:,}".format(meta["weights_size"]), human(meta["weights_size"]),
           meta["address"]))
@@ -886,6 +989,7 @@ def main():
 
     if not models:
         # No pragma: stale outputs are removed.
+        stage_runtime(platform_path, DEFAULT_RUNTIME, build_path)
         clean_slots(inc_dir)
         if maya_fw:
             # The manifest carries only the IW610 firmware.
@@ -935,7 +1039,8 @@ def main():
                  % (entry["name"], seen_names[entry["name"]], entry["where"]))
         seen_names[entry["name"]] = entry["where"]
 
-    exe, ver_match = find_stedgeai(platform_path)
+    exe, runtime = find_stedgeai(platform_path)
+    stage_runtime(platform_path, runtime, build_path)
     exe_ver = stedgeai_version(exe)
     mpool_info = load_mempool(exe)
     _, _, pool_base, pool_size = mpool_info
@@ -943,11 +1048,7 @@ def main():
         group("ST EDGE AI")
         item("version", exe_ver)
         item("tool", exe)
-    if not ver_match:
-        log("  WARNING       could not confirm this ST Edge AI install matches")
-        log("                the core's ATON runtime (atonn 1.1.3-275 = v4.x).")
-        log("                If the build fails with an ll_aton #error, install")
-        log("                ST Edge AI Core v4.x or set NEURON6_STEDGEAI.")
+        item("runtime", os.path.join(RUNTIMES_REL, runtime))
 
     # Models generate in order: a packed address follows the previous blob.
     results = []
@@ -963,6 +1064,14 @@ def main():
                                           pool_base + pool_size - 1))
         cdir, meta = ensure_cached(exe, exe_ver, entry["file"], entry["name"],
                                    addr, mpool_info)
+        want = network_runtime_version(os.path.join(cdir, meta["files"]["c"]))
+        have = {t: v for v, t in shipped_runtimes(platform_path).items()}[runtime]
+        if want is not None and want != have:
+            fail("Model '%s' was generated for ATON runtime %s, but this build\n"
+                 "uses the core's %s runtime (%s). Delete the model cache\n"
+                 "folder and build again:\n  %s"
+                 % (entry["name"], ".".join(map(str, want)), runtime,
+                    ".".join(map(str, have)), cdir))
         end = addr + meta["weights_size"]
         if end > pool_base + pool_size:
             fail("Weights of '%s' (%d bytes @ 0x%08X) overflow the weights pool\n"
