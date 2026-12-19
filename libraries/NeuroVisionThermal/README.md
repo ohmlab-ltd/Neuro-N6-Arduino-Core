@@ -1,7 +1,7 @@
 # NeuroVisionThermal
 
 Driver for the FLIR Lepton 3.1R thermal camera: control over I2C and 160x120
-video over SPI.
+video over SPI. The Lepton 3.5 works the same, with a narrower field of view.
 
 ## Wiring
 

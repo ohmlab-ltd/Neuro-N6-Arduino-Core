@@ -56,8 +56,8 @@ static uint32_t _nvtResetReleaseTick = 0u;     /* HAL tick at its reset release 
 #define NVT_RESYNC_IDLE_MS   300u
 #endif
 
-/* In sync, every packet is well formed. This many halves in a row with fewer
- * than half well formed means the sync is lost, and capture restarts. */
+/* This many halves in a row out of sync, and capture restarts. Out of sync,
+ * most packets can still look well formed. */
 #define NVT_BAD_HALVES_MAX   4u
 
 /* VoSPI capture. CS stays low and SCK never pauses, so the 164-byte packet
@@ -102,8 +102,8 @@ static uint16_t _nvtFrameAcc[NVT_VOSPI_PIXELS];   /* in-order segments so far */
 static int  _nvtExpectPkt = 0;    /* next packet number wanted, 0 while hunting packet 0 */
 static int  _nvtCurSeg = -1;      /* segment id from packet 20: -1 unknown, 0 ignore */
 static int  _nvtGotSegs = 0;      /* highest in-order segment placed, 0 to 4 */
-static uint32_t _nvtProgressTick = 0;  /* last valid segment or well-formed half */
-static uint32_t _nvtBadHalves = 0;     /* consecutive halves of mostly malformed packets */
+static uint32_t _nvtProgressTick = 0;  /* last segment or all-discard half */
+static uint32_t _nvtBadHalves = 0;     /* halves out of sync since the last segment */
 
 /* Statistics, read through videoStats(). */
 static volatile uint32_t _nvtSegsParsed = 0;    /* completed segments, any id */
@@ -815,12 +815,13 @@ bool NeuroVisionThermal::flip180(void) const
 static bool _nvtParseHalf(const uint8_t *half)
 {
   bool frameDone = false;
-  int recognized = 0;   /* well-formed packets, discards included */
+  int discards = 0;
+  int segments = 0;     /* segments completed, any id */
 
   for (int k = 0; k < NVT_DMA_PACKETS_PER_HALF; k++) {
     const uint8_t *pkt = &half[k * NVT_VOSPI_PACKET_BYTES];
     if ((pkt[0] & 0x0F) == 0x0F) {
-      recognized++;                               /* discard packet */
+      discards++;                                 /* discard packet */
       _nvtDiscards++;
       continue;
     }
@@ -830,7 +831,6 @@ static bool _nvtParseHalf(const uint8_t *half)
       _nvtGotSegs = 0;
       continue;
     }
-    recognized++;
     if (_nvtExpectPkt == 0) {
       if (pktnum != 0) continue;
       _nvtCurSeg = -1;
@@ -856,6 +856,7 @@ static bool _nvtParseHalf(const uint8_t *half)
     }
     _nvtExpectPkt = 0;
     _nvtSegsParsed++;
+    segments++;
 
     const int seg = _nvtCurSeg;
     if (seg < 1 || seg > NVT_VOSPI_SEGMENTS) {
@@ -886,12 +887,16 @@ static bool _nvtParseHalf(const uint8_t *half)
     }
   }
 
-  /* A well-formed half counts as progress: the Lepton streams discards for
-   * seconds at a time. */
-  if (recognized >= (NVT_DMA_PACKETS_PER_HALF * 9) / 10) {
+  /* In sync, a half completes a segment or is all discards, which the Lepton
+   * streams for seconds at a time. Only a segment clears the count. */
+  if (segments != 0) {
     _nvtProgressTick = HAL_GetTick();
+    _nvtBadHalves = 0;
+  } else if (discards == NVT_DMA_PACKETS_PER_HALF) {
+    _nvtProgressTick = HAL_GetTick();
+  } else {
+    _nvtBadHalves++;
   }
-  _nvtBadHalves = (recognized < NVT_DMA_PACKETS_PER_HALF / 2) ? _nvtBadHalves + 1u : 0u;
   return frameDone;
 }
 
@@ -922,6 +927,7 @@ bool NeuroVisionThermal::readFrame(uint16_t *frame, uint32_t timeoutMs)
         _nvtHalvesConsumed = produced - 1u;
         _nvtExpectPkt = 0;
         _nvtGotSegs = 0;
+        _nvtBadHalves = 0;
       }
     }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.6 (2026-12-19)
+
+- `NeuroVisionThermal`: the first frame after power-up could take over 3 s.
+  It now arrives within about a second of the video starting.
+- `NeuroVisionThermal`: a stream out of sync is restarted even when most of
+  its packets look well formed. A half counts as in sync only if it
+  completes a segment or holds nothing but discard packets.
+- The Lepton 3.5 works the same as the Lepton 3.1R, with a narrower field of
+  view (57 degrees horizontal against 95).
+
 ## 0.1.5 (2026-12-05)
 
 - ST Edge AI Core 4.1 works for `#pragma neuron6`, as well as 4.0. With only
